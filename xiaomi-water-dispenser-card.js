@@ -138,7 +138,10 @@ class XiaomiWaterDispenserCard extends HTMLElement {
     const chips = [];
     if (room !== null) chips.push({ icon: "mdi:water", text: `Nước thường ${room}°C` });
     if (coolC !== null) chips.push({ icon: "mdi:snowflake-thermometer", text: `Ngăn lạnh ${coolC.toFixed(1)}°C` });
-    if (this._n(e.pure) !== null) chips.push({ icon: "mdi:water-pump", text: `Đã xuất ${this._v(e.pure)} ml` });
+    if (this._n(e.pure) !== null) {
+      const u = this._s(e.pure).attributes.unit_of_measurement || "ml";
+      chips.push({ icon: "mdi:water-pump", text: `Hôm nay ${this._v(e.pure)} ${u}` });
+    }
     const rinse = this._v(e.rinse);
     if (rinse && !/idle|unknown|unavailable/i.test(rinse))
       chips.push({ icon: "mdi:shimmer", text: `Súc rửa: ${rinse} ${this._v(e.rinseProg) || 0}%` });
