@@ -119,7 +119,12 @@ class XiaomiWaterDispenserCard extends HTMLElement {
     else if (/cold|ice|cool|lạnh/.test(m)) accent = "#35b6ff";
     if (unavailable) accent = "#7a7f87";
 
-    const dispenseActive = /dispens|output|work|heat|run|busy/i.test(status);
+    // Đang rót nước: mặc định là khi status KHÁC các trạng thái chờ.
+    // Có thể chỉ định rõ bằng: dispense_states: ["Water Out", "Outputting"]
+    const idleStates = ["standby", "idle", "unavailable", "unknown", "none", ""];
+    const dispenseActive = Array.isArray(cfg.dispense_states)
+      ? cfg.dispense_states.map((x) => String(x).toLowerCase()).includes(status.toLowerCase())
+      : !idleStates.includes(status.toLowerCase());
     const level = lack ? 8 : 75;
     const waterH = (level / 100) * 120;
     const waterY = 78 + (120 - waterH);
@@ -138,10 +143,7 @@ class XiaomiWaterDispenserCard extends HTMLElement {
     const chips = [];
     if (room !== null) chips.push({ icon: "mdi:water", text: `Nước thường ${room}°C` });
     if (coolC !== null) chips.push({ icon: "mdi:snowflake-thermometer", text: `Ngăn lạnh ${coolC.toFixed(1)}°C` });
-    if (this._n(e.pure) !== null) {
-      const u = this._s(e.pure).attributes.unit_of_measurement || "ml";
-      chips.push({ icon: "mdi:water-pump", text: `Hôm nay ${this._v(e.pure)} ${u}` });
-    }
+    if (this._n(e.pure) !== null) chips.push({ icon: "mdi:water-pump", text: `Đã xuất ${this._v(e.pure)} ml` });
     const rinse = this._v(e.rinse);
     if (rinse && !/idle|unknown|unavailable/i.test(rinse))
       chips.push({ icon: "mdi:shimmer", text: `Súc rửa: ${rinse} ${this._v(e.rinseProg) || 0}%` });
@@ -191,10 +193,16 @@ class XiaomiWaterDispenserCard extends HTMLElement {
                 border-radius:12px; background:var(--secondary-background-color); }
         .chip.warn { background:#e5393522; color:#e53935; }
         .chip ha-icon { --mdc-icon-size:15px; }
-        .drip { animation: drip 1.2s infinite ease-in; opacity:0; }
+        .stream { stroke-dasharray: 7 5; animation: flow .5s linear infinite; }
+        .stream-glow { opacity:.25; }
+        .cupwater { transform-box: fill-box; transform-origin: bottom; animation: fill 6s ease-out infinite; }
+        .splash { animation: splash .6s ease-out infinite; }
+        .splash.b { animation-delay:.3s; }
         .pulse { animation: pulse 2s infinite ease-in-out; }
         @keyframes pulse { 0%,100% {opacity:1} 50% {opacity:.55} }
-        @keyframes drip { 0%{transform:translateY(0);opacity:0} 20%{opacity:.9} 100%{transform:translateY(34px);opacity:0} }
+        @keyframes flow { to { stroke-dashoffset: -12; } }
+        @keyframes fill { 0% { transform: scaleY(.05); } 100% { transform: scaleY(.85); } }
+        @keyframes splash { 0%{transform:translateY(0);opacity:.9} 100%{transform:translateY(-7px);opacity:0} }
       </style>
       <ha-card>
         <div class="title">
@@ -245,7 +253,6 @@ class XiaomiWaterDispenserCard extends HTMLElement {
 
           <!-- vòi -->
           <rect x="108" y="124" width="26" height="6" rx="3" fill="#b9bdc4"/>
-          ${dispenseActive ? `<circle class="drip" cx="121" cy="136" r="2.6" fill="${accent}"/>` : ""}
 
           <!-- khay hứng -->
           <path d="M68 270 h118 l-8 18 h-102z" fill="#e3e6ea" stroke="#cfd3d9"/>
@@ -255,11 +262,26 @@ class XiaomiWaterDispenserCard extends HTMLElement {
             <line x1="148" y1="276" x2="154" y2="284"/><line x1="162" y1="276" x2="168" y2="284"/>
           </g>
 
-          <!-- ly -->
-          <g transform="translate(6,238)">
-            <rect x="0" y="0" width="30" height="34" rx="4" fill="#fff" stroke="#d9dce1"/>
-            <path d="M30 8 q12 2 0 16" fill="none" stroke="#d9dce1" stroke-width="3"/>
+          <!-- ly đặt dưới vòi (vòi ở x=121) -->
+          <g>
+            <path d="M136 246 q13 2 0 16" fill="none" stroke="#b9bdc4" stroke-width="3"/>
+            <rect x="106" y="238" width="30" height="32" rx="4" fill="#fff" stroke="#b9bdc4" stroke-width="1.5"/>
+            ${
+              dispenseActive
+                ? `<rect class="cupwater" x="108" y="240" width="26" height="28" rx="2" fill="${accent}" opacity=".75"/>`
+                : ""
+            }
           </g>
+
+          <!-- nước chảy từ vòi xuống ly -->
+          ${
+            dispenseActive
+              ? `<line class="stream-glow" x1="121" y1="130" x2="121" y2="262" stroke="${accent}" stroke-width="7" stroke-linecap="round"/>
+                 <line class="stream" x1="121" y1="130" x2="121" y2="262" stroke="${accent}" stroke-width="3" stroke-linecap="round"/>
+                 <circle class="splash" cx="117" cy="242" r="1.6" fill="${accent}"/>
+                 <circle class="splash b" cx="125" cy="242" r="1.6" fill="${accent}"/>`
+              : ""
+          }
         </svg>
 
         ${
